@@ -8,34 +8,28 @@ const crypto = require("crypto");
 const { Pool } = require("pg");
 
 const app = express();
-const PORT = process.env.PORT || 3000;
 
+const PORT = process.env.PORT || 3000;
 const SESSION_SECRET = process.env.SESSION_SECRET;
 const ADMIN_KEY = process.env.ADMIN_KEY;
 const DATABASE_URL = process.env.DATABASE_URL;
 
-if (!SESSION_SECRET || SESSION_SECRET.length < 32 ||
-    !ADMIN_KEY || !DATABASE_URL) {
-  throw new Error("Missing required environment variables");
+if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
+  throw new Error("SESSION_SECRET must be at least 32 characters.");
+}
+
+if (!ADMIN_KEY || !DATABASE_URL) {
+  throw new Error("ADMIN_KEY and DATABASE_URL are required.");
 }
 
 const pool = new Pool({
   connectionString: DATABASE_URL,
-  ssl: { rejectUnauthorized: false }
+  ssl: process.env.NODE_ENV === "production"
+    ? { rejectUnauthorized: false }
+    : false
 });
 
-async function initializeDatabase() {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS access_keys (
-      id SERIAL PRIMARY KEY,
-      key_hash TEXT UNIQUE NOT NULL,
-      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    )
-  `);
-}
-
-app.set("trust proxy", 1);
-app.use(helmet({ contentSecurityPolicy: false }));
+app.use(helmet());
 app.use(express.json());
 
 app.use(session({
@@ -44,40 +38,88 @@ app.use(session({
   saveUninitialized: false,
   cookie: {
     httpOnly: true,
-    secure: "auto",
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     maxAge: 24 * 60 * 60 * 1000
   }
 }));
 
+app.use(express.static(path.join(__dirname, "public")));
+
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: 30,
   standardHeaders: true,
   legacyHeaders: false
 });
 
+app.use("/api", limiter);
+
 function hashKey(key) {
-  return crypto.createHash("sha256").update(key).digest("hex");
+  return crypto
+    .createHash("sha256")
+    .update(key)
+    .digest("hex");
 }
 
 function requireAdmin(req, res, next) {
-  if (req.session.isAdmin) return next();
-  return res.status(401).json({ success: false });
+  if (!req.session.admin) {
+    return res.status(401).json({
+      message: "Admin login required."
+    });
+  }
+
+  next();
 }
 
-function requireUser(req, res, next) {
-  if (req.session.keyAccess) return next();
-  return res.status(401).json({ success: false });
+/* DATABASE */
+async function initializeDatabase() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS access_keys (
+      id SERIAL PRIMARY KEY,
+      key_hash TEXT UNIQUE NOT NULL,
+      created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+
+  console.log("Database initialized.");
 }
 
-// User login
-app.post("/api/unlock", limiter, async (req, res) => {
+/* ADMIN LOGIN */
+app.post("/api/admin/login", (req, res) => {
+  const key = String(req.body.key || "");
+
+  const valid =
+    key.length === ADMIN_KEY.length &&
+    crypto.timingSafeEqual(
+      Buffer.from(key),
+      Buffer.from(ADMIN_KEY)
+    );
+
+  if (!valid) {
+    return res.status(401).json({
+      message: "Invalid admin key."
+    });
+  }
+
+  req.session.admin = true;
+  req.session.access = false;
+
+  res.json({
+    success: true,
+    admin: true
+  });
+});
+
+/* USER LOGIN */
+app.post("/api/unlock", async (req, res) => {
   try {
-    const key = typeof req.body?.key === "string" ? req.body.key : "";
+    const key = String(req.body.key || "").trim();
 
     if (!key || key.length > 200) {
-      return res.status(401).json({ success: false });
+      return res.status(400).json({
+        message: "Invalid key."
+      });
     }
 
     const result = await pool.query(
@@ -87,119 +129,152 @@ app.post("/api/unlock", limiter, async (req, res) => {
 
     if (result.rowCount === 0) {
       return res.status(401).json({
-        success: false,
-        message: "Invalid access key"
+        message: "Invalid access key."
       });
     }
 
-    req.session.keyAccess = true;
-    req.session.isAdmin = false;
+    req.session.admin = false;
+    req.session.access = true;
 
-    res.json({ success: true });
+    res.json({
+      success: true,
+      access: true
+    });
+
   } catch (error) {
-    console.error("Login error:", error.message);
-    res.status(500).json({ success: false });
+    console.error(error);
+    res.status(500).json({
+      message: "Server error."
+    });
   }
 });
 
-// Admin login
-app.post("/api/admin/login", limiter, (req, res) => {
-  const submitted = Buffer.from(
-    typeof req.body?.key === "string" ? req.body.key : ""
-  );
-  const expected = Buffer.from(ADMIN_KEY);
-
-  const valid = submitted.length === expected.length &&
-    crypto.timingSafeEqual(submitted, expected);
-
-  if (!valid) {
-    return res.status(401).json({ success: false });
-  }
-
-  req.session.regenerate((err) => {
-    if (err) return res.status(500).json({ success: false });
-
-    req.session.isAdmin = true;
-    res.json({ success: true });
-  });
-});
-
-// Admin: list keys (only shows creation dates, never plaintext keys)
-app.get("/api/admin/keys", requireAdmin, async (req, res) => {
-  try {
-    const result = await pool.query(
-      "SELECT id, created_at FROM access_keys ORDER BY id DESC"
-    );
-    res.json({ keys: result.rows });
-  } catch {
-    res.status(500).json({ success: false });
-  }
-});
-
-// Admin: create a key
+/* CREATE CUSTOM KEY */
 app.post("/api/admin/keys", requireAdmin, async (req, res) => {
   try {
-    const key = crypto.randomBytes(18).toString("hex");
+    const key = String(req.body.key || "").trim();
 
-    await pool.query(
-      "INSERT INTO access_keys (key_hash) VALUES ($1)",
+    if (!key || key.length < 4 || key.length > 200) {
+      return res.status(400).json({
+        message: "Key must contain between 4 and 200 characters."
+      });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO access_keys (key_hash)
+       VALUES ($1)
+       RETURNING id, created_at`,
       [hashKey(key)]
     );
 
-    res.json({ success: true, key });
-  } catch {
-    res.status(500).json({ success: false });
+    res.status(201).json({
+      success: true,
+      key,
+      id: result.rows[0].id,
+      created_at: result.rows[0].created_at
+    });
+
+  } catch (error) {
+    if (error.code === "23505") {
+      return res.status(409).json({
+        message: "This key already exists."
+      });
+    }
+
+    console.error(error);
+    res.status(500).json({
+      message: "Could not create key."
+    });
   }
 });
 
-// Admin: delete a key
-app.delete("/api/admin/keys/:id", requireAdmin, async (req, res) => {
-  const id = Number(req.params.id);
-
-  if (!Number.isInteger(id) || id < 1) {
-    return res.status(400).json({ success: false });
-  }
-
+/* LIST KEYS */
+app.get("/api/admin/keys", requireAdmin, async (req, res) => {
   try {
-    await pool.query("DELETE FROM access_keys WHERE id = $1", [id]);
-    res.json({ success: true });
-  } catch {
-    res.status(500).json({ success: false });
+    const result = await pool.query(
+      `SELECT id, created_at
+       FROM access_keys
+       ORDER BY id DESC`
+    );
+
+    res.json({
+      keys: result.rows
+    });
+
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      message: "Could not load keys."
+    });
   }
 });
 
+/* DELETE KEY */
+app.delete("/api/admin/keys/:id", requireAdmin, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id < 1) {
+      return res.status(400).json({
+        message: "Invalid key ID."
+      });
+    }
+
+    const result = await pool.query(
+      "DELETE FROM access_keys WHERE id = $1",
+      [id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(404).json({
+        message: "Key not found."
+      });
+    }
+
+    res.json({
+      success: true
+    });
+
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      message: "Could not delete key."
+    });
+  }
+});
+
+/* CHECK SESSION */
 app.get("/api/access", (req, res) => {
   res.json({
-    unlocked: req.session.keyAccess === true,
-    admin: req.session.isAdmin === true
+    admin: Boolean(req.session.admin),
+    access: Boolean(req.session.access)
   });
 });
 
+/* LOGOUT */
 app.post("/api/logout", (req, res) => {
-  req.session.destroy((err) => {
-    if (err) return res.status(500).json({ success: false });
+  req.session.destroy((error) => {
+    if (error) {
+      return res.status(500).json({
+        message: "Logout failed."
+      });
+    }
+
     res.clearCookie("connect.sid");
-    res.json({ success: true });
+    res.json({
+      success: true
+    });
   });
 });
 
-app.get("/api/status", (req, res) => {
-  res.json({ status: "ONLINE" });
-});
-
-app.use(express.static(path.join(__dirname, "public")));
-
-app.get("*", (req, res) => {
-  res.sendFile(path.join(__dirname, "public", "index.html"));
-});
-
+/* START SERVER */
 initializeDatabase()
   .then(() => {
     app.listen(PORT, () => {
-      console.log("OUSSAID MODS running on port " + PORT);
+      console.log(`OUSSAID MODS running on port ${PORT}`);
     });
   })
   .catch((error) => {
-    console.error("Database initialization failed:", error.message);
+    console.error("Database startup failed:", error);
     process.exit(1);
   });

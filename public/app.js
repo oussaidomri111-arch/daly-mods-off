@@ -236,12 +236,9 @@ if (downloadButton) {
     const downloadMessage =
       document.getElementById("downloadMessage");
 
-    const downloadUrl = "PUT_SAFE_FILE_URL_HERE";
+    const downloadUrl = "https://www.mediafire.com/file/co1e6p6gts9658j/INJEÇÃO+ANDROID+E+IOS+.7z/file";
 
-    if (downloadUrl === "PUT_SAFE_FILE_URL_HERE") {
-      downloadMessage.textContent =
-        "Download link is not configured yet.";
-      return;
+    window.open(downloadUrl, "_blank", "noopener,noreferrer");
     }
 
     window.open(downloadUrl, "_blank", "noopener,noreferrer");

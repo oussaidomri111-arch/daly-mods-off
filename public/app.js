@@ -45,7 +45,7 @@ function showAdminPanel() {
   show("adminPanel");
 }
 
-/* UNIVERSAL LOGIN */
+/* LOGIN: ADMIN OR USER */
 document.getElementById("loginForm")
   .addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -56,7 +56,6 @@ document.getElementById("loginForm")
     message.textContent = "Checking key...";
 
     try {
-      // First, check whether it is the admin key.
       try {
         await api("/api/admin/login", {
           method: "POST",
@@ -68,7 +67,7 @@ document.getElementById("loginForm")
         loadKeys();
         return;
       } catch (adminError) {
-        // Otherwise, check for a normal user key.
+        // Try a normal user key.
       }
 
       await api("/api/unlock", {
@@ -103,12 +102,20 @@ document.getElementById("logoutButton")
 document.getElementById("adminLogout")
   .addEventListener("click", logout);
 
-/* CREATE KEY */
+/* CREATE CUSTOM KEY */
 document.getElementById("createKey")
   .addEventListener("click", async () => {
+    const customKey = document.getElementById("customKey");
     const message = document.getElementById("adminActionMessage");
     const newKey = document.getElementById("newKey");
     const copyButton = document.getElementById("copyKey");
+
+    const key = customKey.value.trim();
+
+    if (!key) {
+      message.textContent = "Please enter a key.";
+      return;
+    }
 
     message.textContent = "Creating key...";
     newKey.textContent = "";
@@ -117,19 +124,14 @@ document.getElementById("createKey")
     try {
       const data = await api("/api/admin/keys", {
         method: "POST",
-        body: JSON.stringify({})
+        body: JSON.stringify({ key })
       });
 
-      const key = data.key || data.accessKey;
-
-      if (!key) {
-        throw new Error("No key returned by server.");
-      }
-
-      newKey.textContent = key;
+      newKey.textContent = data.key;
       copyButton.hidden = false;
-      message.textContent = "Key created successfully.";
+      message.textContent = "Key created successfully!";
 
+      customKey.value = "";
       loadKeys();
 
     } catch (error) {
@@ -145,13 +147,13 @@ document.getElementById("copyKey")
 
     try {
       await navigator.clipboard.writeText(key);
-      message.textContent = "Key copied successfully!";
+      message.textContent = "Key copied!";
     } catch (error) {
       message.textContent = "Could not copy key.";
     }
   });
 
-/* LOAD ACCESS KEYS */
+/* LOAD KEYS */
 async function loadKeys() {
   const keyList = document.getElementById("keyList");
   keyList.textContent = "Loading keys...";
@@ -209,17 +211,12 @@ const downloadButton = document.getElementById("downloadButton");
 
 if (downloadButton) {
   downloadButton.addEventListener("click", () => {
-    const downloadUrl = "https://example.com/safe-settings-file";
-
-    window.open(
-      downloadUrl,
-      "_blank",
-      "noopener,noreferrer"
-    );
+    document.getElementById("downloadMessage").textContent =
+      "Download link is not configured.";
   });
 }
 
-/* CHECK EXISTING SESSION */
+/* CHECK SESSION */
 async function checkAccess() {
   try {
     const data = await api("/api/access");
@@ -232,7 +229,6 @@ async function checkAccess() {
     } else {
       showLogin();
     }
-
   } catch (error) {
     showLogin();
   }

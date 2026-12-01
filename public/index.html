@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+
   <div id="loginPage" class="login-page">
     <div class="login-card">
       <div class="crown">♛</div>
@@ -21,6 +22,19 @@
       </form>
 
       <p id="loginMessage"></p>
+
+      <button id="showAdminLogin" type="button">
+        ADMIN LOGIN
+      </button>
+
+      <form id="adminLoginForm" hidden>
+        <input id="adminKey" type="password"
+          placeholder="Admin Key" required>
+        <button type="submit">ENTER ADMIN PANEL</button>
+        <button id="backToUser" type="button">BACK</button>
+      </form>
+
+      <p id="adminMessage"></p>
     </div>
   </div>
 
@@ -68,6 +82,34 @@
     </section>
 
     <footer>OUSSAID MODS © 2026 · DEMO VERSION</footer>
+  </main>
+
+  <main id="adminPanel" class="dashboard" hidden>
+    <header class="topbar">
+      <h1>♛ OUSSAID <span>ADMIN</span></h1>
+      <button id="adminLogout" class="logout">LOG OUT</button>
+    </header>
+
+    <section class="welcome">
+      <p class="tag">ADMIN CONTROL CENTER</p>
+      <h2>KEY MANAGER</h2>
+      <p>Create and manage access keys</p>
+    </section>
+
+    <section class="feature-card">
+      <h3>CREATE NEW KEY</h3>
+      <button id="createKey" type="button">+ CREATE KEY</button>
+      <p id="newKey"></p>
+      <button id="copyKey" type="button" hidden>COPY KEY</button>
+      <p id="adminActionMessage"></p>
+    </section>
+
+    <section class="feature-card">
+      <h3>ALL ACCESS KEYS</h3>
+      <div id="keyList">Loading...</div>
+    </section>
+
+    <footer>OUSSAID MODS © 2026 · ADMIN</footer>
   </main>
 
   <script src="app.js"></script>

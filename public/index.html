@@ -1,9 +1,72 @@
-<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090611"><title>DALY MODS — Digital Gaming Hub</title><link rel="stylesheet" href="/style.css"></head>
-<body><header class="top"><a class="brand" href="#home"><span class="crown">♛</span> DALY <b>MODS</b></a><nav><a href="#home">Home</a><a href="#features">Features</a><a href="#store">Store</a><a href="#faq">FAQ</a></nav><div class="topright"><span id="status" class="status">● ONLINE</span></div></header>
-<main id="home"><section class="hero"><div class="eyebrow">UNLOCK · ENJOY · PLAY</div><h1>DALY <span>MODS</span></h1><p class="tagline">Your digital gaming hub</p><section class="panel"><div class="lock">♙</div><h2>Access Key</h2><p>Enter your access key to unlock the service.</p><div class="keyrow"><input id="keyInput" placeholder="Enter your Access Key" autocomplete="off"><button id="pasteBtn" class="outline">PASTE</button></div><button id="unlockBtn" class="primary">UNLOCK ACCESS</button><div id="keyMessage" class="message">Your access is protected.</div><div class="panelbottom"><span>● Secure access</span><span>Key access only · No account needed</span></div></section></section>
-<section class="features" id="features"><article><i>ϟ</i><h3>Fast & Secure</h3><p>Protected accounts and key validation.</p></article><article><i>⬟</i><h3>Simple Access</h3><p>One access key. No account required.</p></article><article><i>◉</i><h3>Support Ready</h3><p>A clear place for your digital services.</p></article><article><i>♛</i><h3>Premium Hub</h3><p>One portal for your digital catalog.</p></article></section>
-<section class="store" id="store"><div class="sectionhead"><div><small>DISCOVER</small><h2>Digital Store</h2></div><span>Available services</span></div><div id="products" class="products"><p class="muted">No products published yet.</p></div></section>
-<section class="faq" id="faq"><h2>Need help?</h2><p>Enter the valid access key above. No registration or login is required.</p></section></main>
-<footer><a class="brand" href="#home">♛ DALY <b>MODS</b></a><span>© 2026 DALY MODS · Digital services portal</span><a href="mailto:support@example.com">Contact support</a></footer>
-<script src="/app.js"></script></body></html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DALY MODS</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="loginPage" class="login-page">
+    <div class="login-card">
+      <div class="crown">♛</div>
+      <h1>DALY <span>MODS</span></h1>
+      <p>ENTER YOUR ACCESS KEY</p>
+      <form id="loginForm">
+        <input id="accessKey" type="password" placeholder="Access Key" required>
+        <button type="submit">UNLOCK PANEL</button>
+      </form>
+      <p id="loginMessage"></p>
+    </div>
+  </div>
+
+  <main id="dashboard" class="dashboard" hidden>
+    <header class="topbar">
+      <h1>♛ DALY <span>MODS</span></h1>
+      <button id="logoutButton" class="logout">LOG OUT</button>
+    </header>
+
+    <section class="welcome">
+      <p class="tag">CONTROL CENTER</p>
+      <h2>Welcome to DALY MODS</h2>
+      <p>Demo dashboard · Visual controls only</p>
+    </section>
+
+    <section class="status-card">
+      <span class="status-dot"></span>
+      DEMO PANEL ONLINE
+    </section>
+
+    <section class="features">
+      <div class="feature-card">
+        <h3>🎯 AIM BOT</h3>
+        <p>Visual demo switch</p>
+        <button class="toggle" type="button">OFF</button>
+      </div>
+
+      <div class="feature-card">
+        <h3>👁 ESP LINE</h3>
+        <p>Visual demo switch</p>
+        <button class="toggle" type="button">OFF</button>
+      </div>
+
+      <div class="feature-card">
+        <h3>📦 ESP BOX</h3>
+        <p>Visual demo switch</p>
+        <button class="toggle" type="button">OFF</button>
+      </div>
+
+      <div class="feature-card">
+        <h3>❤️ ESP HEALTH</h3>
+        <p>Visual demo switch</p>
+        <button class="toggle" type="button">OFF</button>
+      </div>
+    </section>
+
+    <footer>DALY MODS © 2026 · DEMO VERSION</footer>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

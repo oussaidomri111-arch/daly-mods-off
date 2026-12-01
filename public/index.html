@@ -9,6 +9,7 @@
 </head>
 <body>
 
+  <!-- LOGIN -->
   <div id="loginPage" class="login-page">
     <div class="login-card">
       <div class="crown">♛</div>
@@ -23,9 +24,7 @@
 
       <p id="loginMessage"></p>
 
-      <button id="showAdminLogin" type="button">
-        ADMIN LOGIN
-      </button>
+      <button id="showAdminLogin" type="button">ADMIN LOGIN</button>
 
       <form id="adminLoginForm" hidden>
         <input id="adminKey" type="password"
@@ -40,6 +39,7 @@
 
   <!-- USER DASHBOARD -->
   <main id="dashboard" class="dashboard" hidden>
+
     <header class="topbar">
       <h1>♛ OUSSAID <span>MODS</span></h1>
       <button id="logoutButton" class="logout">LOG OUT</button>
@@ -48,7 +48,7 @@
     <section class="welcome">
       <p class="tag">CONTROL CENTER</p>
       <h2>Welcome to OUSSAID MODS</h2>
-      <p>Welcome to your control panel</p>
+      <p>Premium Settings Center</p>
     </section>
 
     <section class="status-card">
@@ -56,11 +56,26 @@
       PANEL ONLINE
     </section>
 
+    <!-- FREE FIRE DOWNLOAD -->
+    <section class="feature-card download-card">
+      <div class="crown">♛</div>
+      <h2>FREE FIRE</h2>
+      <h3>HEADSHOT SETTING + MACRO</h3>
+      <p>OUSSAID MODS</p>
+
+      <button id="downloadButton" type="button">
+        DOWNLOAD
+      </button>
+
+      <p id="downloadMessage"></p>
+    </section>
+
     <footer>OUSSAID MODS © 2026</footer>
   </main>
 
   <!-- ADMIN DASHBOARD -->
   <main id="adminPanel" class="dashboard" hidden>
+
     <header class="topbar">
       <h1>♛ OUSSAID <span>ADMIN</span></h1>
       <button id="adminLogout" class="logout">LOG OUT</button>

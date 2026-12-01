@@ -18,12 +18,12 @@ async function api(url, options = {}) {
   return data;
 }
 
-function show(elementId) {
-  document.getElementById(elementId).hidden = false;
+function show(id) {
+  document.getElementById(id).hidden = false;
 }
 
-function hide(elementId) {
-  document.getElementById(elementId).hidden = true;
+function hide(id) {
+  document.getElementById(id).hidden = true;
 }
 
 function showLogin() {
@@ -45,28 +45,27 @@ function showAdminPanel() {
 }
 
 /* USER LOGIN */
-const loginForm = document.getElementById("loginForm");
+document.getElementById("loginForm")
+  .addEventListener("submit", async (event) => {
+    event.preventDefault();
 
-loginForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
+    const message = document.getElementById("loginMessage");
+    const key = document.getElementById("accessKey").value.trim();
 
-  const message = document.getElementById("loginMessage");
-  const key = document.getElementById("accessKey").value.trim();
+    message.textContent = "Checking key...";
 
-  message.textContent = "Checking key...";
+    try {
+      await api("/api/unlock", {
+        method: "POST",
+        body: JSON.stringify({ key })
+      });
 
-  try {
-    await api("/api/unlock", {
-      method: "POST",
-      body: JSON.stringify({ key })
-    });
-
-    message.textContent = "";
-    showDashboard();
-  } catch (error) {
-    message.textContent = error.message;
-  }
-});
+      message.textContent = "";
+      showDashboard();
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  });
 
 /* SHOW ADMIN LOGIN */
 document.getElementById("showAdminLogin")
@@ -76,7 +75,7 @@ document.getElementById("showAdminLogin")
     hide("showAdminLogin");
   });
 
-/* BACK TO USER LOGIN */
+/* BACK */
 document.getElementById("backToUser")
   .addEventListener("click", () => {
     show("loginForm");
@@ -137,7 +136,6 @@ document.getElementById("createKey")
   .addEventListener("click", async () => {
     const message = document.getElementById("adminActionMessage");
     const newKey = document.getElementById("newKey");
-    const copyButton = document.getElementById("copyKey");
 
     message.textContent = "Creating key...";
     newKey.textContent = "";
@@ -182,7 +180,6 @@ document.getElementById("copyKey")
 /* LOAD KEYS */
 async function loadKeys() {
   const keyList = document.getElementById("keyList");
-
   keyList.textContent = "Loading keys...";
 
   try {
@@ -236,12 +233,22 @@ const downloadButton = document.getElementById("downloadButton");
 
 if (downloadButton) {
   downloadButton.addEventListener("click", () => {
-    document.getElementById("downloadMessage").textContent =
-      "No download file available yet.";
+    const downloadMessage =
+      document.getElementById("downloadMessage");
+
+    const downloadUrl = "PUT_SAFE_FILE_URL_HERE";
+
+    if (downloadUrl === "PUT_SAFE_FILE_URL_HERE") {
+      downloadMessage.textContent =
+        "Download link is not configured yet.";
+      return;
+    }
+
+    window.open(downloadUrl, "_blank", "noopener,noreferrer");
   });
 }
 
-/* CHECK EXISTING SESSION */
+/* CHECK SESSION */
 async function checkAccess() {
   try {
     const data = await api("/api/access");

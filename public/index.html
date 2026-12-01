@@ -4,18 +4,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#080510">
   <title>OUSSAID MODS</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <!-- LOGIN PAGE -->
+  <!-- LOGIN -->
   <div id="loginPage" class="login-page">
     <div class="login-card">
-
       <div class="crown">♛</div>
-
       <h1>OUSSAID <span>MODS</span></h1>
       <p>ENTER YOUR ACCESS KEY</p>
 
@@ -24,21 +21,17 @@
           id="accessKey"
           type="password"
           placeholder="Access Key"
-          autocomplete="off"
           required
         >
-
         <button type="submit">UNLOCK PANEL</button>
       </form>
 
       <p id="loginMessage"></p>
-
     </div>
   </div>
 
   <!-- USER DASHBOARD -->
   <main id="dashboard" class="dashboard" hidden>
-
     <header class="topbar">
       <h1>♛ OUSSAID <span>MODS</span></h1>
       <button id="logoutButton" class="logout" type="button">
@@ -57,45 +50,27 @@
       PANEL ONLINE
     </section>
 
-    <!-- DOWNLOAD CARD -->
     <section class="feature-card download-card">
-
       <div class="crown">♛</div>
-
       <h2>FREE FIRE</h2>
-
       <h3>HEADSHOT SETTING + MACRO</h3>
-
       <p>OUSSAID MODS</p>
 
-      <button
-        id="downloadButton"
-        type="button"
-      >
+      <button id="downloadButton" type="button">
         DOWNLOAD
       </button>
 
       <p id="downloadMessage"></p>
-
     </section>
 
-    <footer>
-      OUSSAID MODS © 2026
-    </footer>
-
+    <footer>OUSSAID MODS © 2026</footer>
   </main>
 
   <!-- ADMIN DASHBOARD -->
   <main id="adminPanel" class="dashboard" hidden>
-
     <header class="topbar">
       <h1>♛ OUSSAID <span>ADMIN</span></h1>
-
-      <button
-        id="adminLogout"
-        class="logout"
-        type="button"
-      >
+      <button id="adminLogout" class="logout" type="button">
         LOG OUT
       </button>
     </header>
@@ -106,10 +81,16 @@
       <p>Manage your access keys</p>
     </section>
 
-    <!-- CREATE KEY -->
+    <!-- CREATE CUSTOM KEY -->
     <section class="feature-card">
+      <h3>CREATE CUSTOM ACCESS KEY</h3>
 
-      <h3>CREATE NEW KEY</h3>
+      <input
+        id="customKey"
+        type="text"
+        placeholder="Enter your own key"
+        autocomplete="off"
+      >
 
       <button id="createKey" type="button">
         + CREATE KEY
@@ -117,36 +98,22 @@
 
       <p id="newKey"></p>
 
-      <button
-        id="copyKey"
-        type="button"
-        hidden
-      >
+      <button id="copyKey" type="button" hidden>
         COPY KEY
       </button>
 
       <p id="adminActionMessage"></p>
-
     </section>
 
     <!-- KEY LIST -->
     <section class="feature-card">
-
       <h3>ALL ACCESS KEYS</h3>
-
-      <div id="keyList">
-        Loading...
-      </div>
-
+      <div id="keyList">Loading...</div>
     </section>
 
-    <footer>
-      OUSSAID MODS © 2026 · ADMIN
-    </footer>
-
+    <footer>OUSSAID MODS © 2026 · ADMIN</footer>
   </main>
 
   <script src="app.js"></script>
-
 </body>
 </html>

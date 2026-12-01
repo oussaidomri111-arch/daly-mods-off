@@ -41,7 +41,6 @@ const unlockLimiter = rateLimit({
 
 app.post("/api/unlock", unlockLimiter, (req, res) => {
   const key = typeof req.body?.key === "string" ? req.body.key : "";
-
   const submitted = Buffer.from(key);
   const expected = Buffer.from(ACCESS_KEY);
 
@@ -66,6 +65,17 @@ app.post("/api/unlock", unlockLimiter, (req, res) => {
 
 app.get("/api/access", (req, res) => {
   res.json({ unlocked: req.session.keyAccess === true });
+});
+
+app.post("/api/logout", (req, res) => {
+  req.session.destroy((err) => {
+    if (err) {
+      return res.status(500).json({ success: false });
+    }
+
+    res.clearCookie("connect.sid");
+    res.json({ success: true });
+  });
 });
 
 app.get("/api/status", (req, res) => {

@@ -243,3 +243,28 @@ footer {
     padding: 21px;
   }
 }
+
+.download-card #downloadButton {
+  display: block;
+  width: 100%;
+  padding: 18px;
+  margin-top: 22px;
+  background: #000000;
+  color: #a855f7;
+  border: 1px solid #a855f7;
+  border-radius: 12px;
+  font-size: 18px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  cursor: pointer;
+  box-shadow: 0 0 12px #a855f7,
+              0 0 25px rgba(168, 85, 247, 0.5);
+  transition: 0.3s ease;
+}
+
+.download-card #downloadButton:hover {
+  box-shadow: 0 0 20px #a855f7,
+              0 0 35px #a855f7;
+  background: #10051a;
+}
+

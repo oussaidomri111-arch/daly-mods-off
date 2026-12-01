@@ -107,29 +107,22 @@ document.getElementById("adminLoginForm")
     }
   });
 
-/* USER LOGOUT */
+/* LOGOUT */
+async function logout() {
+  try {
+    await api("/api/logout", { method: "POST" });
+  } catch (error) {
+    console.error(error);
+  }
+
+  showLogin();
+}
+
 document.getElementById("logoutButton")
-  .addEventListener("click", async () => {
-    try {
-      await api("/api/logout", { method: "POST" });
-    } catch (error) {
-      console.error(error);
-    }
+  .addEventListener("click", logout);
 
-    showLogin();
-  });
-
-/* ADMIN LOGOUT */
 document.getElementById("adminLogout")
-  .addEventListener("click", async () => {
-    try {
-      await api("/api/logout", { method: "POST" });
-    } catch (error) {
-      console.error(error);
-    }
-
-    showLogin();
-  });
+  .addEventListener("click", logout);
 
 /* CREATE KEY */
 document.getElementById("createKey")
@@ -233,15 +226,13 @@ const downloadButton = document.getElementById("downloadButton");
 
 if (downloadButton) {
   downloadButton.addEventListener("click", () => {
-    const downloadMessage =
-      document.getElementById("downloadMessage");
-
     const downloadUrl = "https://www.mediafire.com/file/co1e6p6gts9658j/INJEÇÃO+ANDROID+E+IOS+.7z/file";
 
-    window.open(downloadUrl, "_blank", "noopener,noreferrer");
-    }
-
-    window.open(downloadUrl, "_blank", "noopener,noreferrer");
+    window.open(
+      downloadUrl,
+      "_blank",
+      "noopener,noreferrer"
+    );
   });
 }
 

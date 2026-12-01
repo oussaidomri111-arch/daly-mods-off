@@ -1,226 +1,261 @@
 
-const loginPage = document.getElementById("loginPage");
-const dashboard = document.getElementById("dashboard");
-const adminPanel = document.getElementById("adminPanel");
-
-const loginForm = document.getElementById("loginForm");
-const accessKey = document.getElementById("accessKey");
-const loginMessage = document.getElementById("loginMessage");
-
-const adminLoginForm = document.getElementById("adminLoginForm");
-const adminKey = document.getElementById("adminKey");
-const adminMessage = document.getElementById("adminMessage");
-
-const showAdminLogin = document.getElementById("showAdminLogin");
-const backToUser = document.getElementById("backToUser");
-
-const logoutButton = document.getElementById("logoutButton");
-const adminLogout = document.getElementById("adminLogout");
-
-const createKey = document.getElementById("createKey");
-const newKey = document.getElementById("newKey");
-const copyKey = document.getElementById("copyKey");
-const keyList = document.getElementById("keyList");
-const adminActionMessage = document.getElementById("adminActionMessage");
-
-let latestKey = "";
-
 async function api(url, options = {}) {
   const response = await fetch(url, {
-    credentials: "same-origin",
     ...options,
+    credentials: "same-origin",
     headers: {
       "Content-Type": "application/json",
       ...(options.headers || {})
     }
   });
 
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(data.message || "Request failed");
+    throw new Error(data.message || data.error || "Something went wrong");
   }
 
   return data;
 }
 
-function showDashboard() {
-  loginPage.hidden = true;
-  adminPanel.hidden = true;
-  dashboard.hidden = false;
+function show(elementId) {
+  document.getElementById(elementId).hidden = false;
 }
 
-function showAdminPanel() {
-  loginPage.hidden = true;
-  dashboard.hidden = true;
-  adminPanel.hidden = false;
-  loadKeys();
+function hide(elementId) {
+  document.getElementById(elementId).hidden = true;
 }
 
 function showLogin() {
-  dashboard.hidden = true;
-  adminPanel.hidden = true;
-  loginPage.hidden = false;
-  accessKey.value = "";
-  adminKey.value = "";
+  show("loginPage");
+  hide("dashboard");
+  hide("adminPanel");
 }
 
-showAdminLogin.addEventListener("click", () => {
-  loginForm.hidden = true;
-  showAdminLogin.hidden = true;
-  adminLoginForm.hidden = false;
-});
+function showDashboard() {
+  hide("loginPage");
+  show("dashboard");
+  hide("adminPanel");
+}
 
-backToUser.addEventListener("click", () => {
-  adminLoginForm.hidden = true;
-  loginForm.hidden = false;
-  showAdminLogin.hidden = false;
-  adminMessage.textContent = "";
-});
+function showAdminPanel() {
+  hide("loginPage");
+  hide("dashboard");
+  show("adminPanel");
+}
+
+/* USER LOGIN */
+const loginForm = document.getElementById("loginForm");
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  loginMessage.textContent = "Checking key...";
+
+  const message = document.getElementById("loginMessage");
+  const key = document.getElementById("accessKey").value.trim();
+
+  message.textContent = "Checking key...";
 
   try {
     await api("/api/unlock", {
       method: "POST",
-      body: JSON.stringify({ key: accessKey.value })
+      body: JSON.stringify({ key })
     });
 
-    loginMessage.textContent = "";
+    message.textContent = "";
     showDashboard();
-  } catch {
-    loginMessage.textContent = "Invalid access key!";
+  } catch (error) {
+    message.textContent = error.message;
   }
 });
 
-adminLoginForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  adminMessage.textContent = "Checking admin key...";
+/* SHOW ADMIN LOGIN */
+document.getElementById("showAdminLogin")
+  .addEventListener("click", () => {
+    hide("loginForm");
+    show("adminLoginForm");
+    hide("showAdminLogin");
+  });
 
-  try {
-    await api("/api/admin/login", {
-      method: "POST",
-      body: JSON.stringify({ key: adminKey.value })
-    });
+/* BACK TO USER LOGIN */
+document.getElementById("backToUser")
+  .addEventListener("click", () => {
+    show("loginForm");
+    hide("adminLoginForm");
+    show("showAdminLogin");
+  });
 
-    adminMessage.textContent = "";
-    showAdminPanel();
-  } catch {
-    adminMessage.textContent = "Invalid admin key!";
-  }
-});
+/* ADMIN LOGIN */
+document.getElementById("adminLoginForm")
+  .addEventListener("submit", async (event) => {
+    event.preventDefault();
 
-async function logout() {
-  try {
-    await api("/api/logout", { method: "POST" });
-  } finally {
+    const message = document.getElementById("adminMessage");
+    const key = document.getElementById("adminKey").value.trim();
+
+    message.textContent = "Checking admin key...";
+
+    try {
+      await api("/api/admin/login", {
+        method: "POST",
+        body: JSON.stringify({ key })
+      });
+
+      message.textContent = "";
+      showAdminPanel();
+      loadKeys();
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  });
+
+/* USER LOGOUT */
+document.getElementById("logoutButton")
+  .addEventListener("click", async () => {
+    try {
+      await api("/api/logout", { method: "POST" });
+    } catch (error) {
+      console.error(error);
+    }
+
     showLogin();
-  }
-}
+  });
 
-logoutButton.addEventListener("click", logout);
-adminLogout.addEventListener("click", logout);
+/* ADMIN LOGOUT */
+document.getElementById("adminLogout")
+  .addEventListener("click", async () => {
+    try {
+      await api("/api/logout", { method: "POST" });
+    } catch (error) {
+      console.error(error);
+    }
 
-createKey.addEventListener("click", async () => {
-  createKey.disabled = true;
-  adminActionMessage.textContent = "Creating key...";
+    showLogin();
+  });
 
-  try {
-    const data = await api("/api/admin/keys", {
-      method: "POST"
-    });
+/* CREATE KEY */
+document.getElementById("createKey")
+  .addEventListener("click", async () => {
+    const message = document.getElementById("adminActionMessage");
+    const newKey = document.getElementById("newKey");
+    const copyButton = document.getElementById("copyKey");
 
-    latestKey = data.key;
-    newKey.textContent = latestKey;
-    copyKey.hidden = false;
-    adminActionMessage.textContent = "Key created successfully!";
-    await loadKeys();
-  } catch {
-    adminActionMessage.textContent = "Could not create key.";
-  } finally {
-    createKey.disabled = false;
-  }
-});
+    message.textContent = "Creating key...";
+    newKey.textContent = "";
+    hide("copyKey");
 
-copyKey.addEventListener("click", async () => {
-  if (!latestKey) return;
+    try {
+      const data = await api("/api/admin/keys", {
+        method: "POST",
+        body: JSON.stringify({})
+      });
 
-  try {
-    await navigator.clipboard.writeText(latestKey);
-    adminActionMessage.textContent = "Key copied!";
-  } catch {
-    adminActionMessage.textContent = "Copy failed.";
-  }
-});
+      const key = data.key || data.accessKey;
 
+      if (!key) {
+        throw new Error("The server did not return a key.");
+      }
+
+      newKey.textContent = key;
+      show("copyKey");
+      message.textContent = "Key created successfully.";
+
+      loadKeys();
+    } catch (error) {
+      message.textContent = error.message;
+    }
+  });
+
+/* COPY KEY */
+document.getElementById("copyKey")
+  .addEventListener("click", async () => {
+    const key = document.getElementById("newKey").textContent;
+    const message = document.getElementById("adminActionMessage");
+
+    try {
+      await navigator.clipboard.writeText(key);
+      message.textContent = "Key copied!";
+    } catch (error) {
+      message.textContent = "Could not copy the key.";
+    }
+  });
+
+/* LOAD KEYS */
 async function loadKeys() {
-  keyList.textContent = "Loading...";
+  const keyList = document.getElementById("keyList");
+
+  keyList.textContent = "Loading keys...";
 
   try {
     const data = await api("/api/admin/keys");
-
-    if (!data.keys.length) {
-      keyList.textContent = "No keys created yet.";
-      return;
-    }
+    const keys = Array.isArray(data) ? data : data.keys;
 
     keyList.replaceChildren();
 
-    data.keys.forEach((item) => {
+    if (!Array.isArray(keys) || keys.length === 0) {
+      keyList.textContent = "No keys found.";
+      return;
+    }
+
+    keys.forEach((item) => {
       const row = document.createElement("div");
-      row.className = "feature-card";
+      row.className = "key-row";
 
-      const label = document.createElement("p");
-      label.textContent =
-        "Key #" + item.id + " · " +
-        new Date(item.created_at).toLocaleString();
+      const info = document.createElement("span");
+      info.textContent =
+        "Key ID: " + item.id +
+        " | Created: " + (item.created_at || "Unknown");
 
-      const remove = document.createElement("button");
-      remove.textContent = "DELETE";
-      remove.type = "button";
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.textContent = "DELETE";
 
-      remove.addEventListener("click", async () => {
-        if (!confirm("Delete this key?")) return;
+      deleteButton.addEventListener("click", async () => {
+        if (!confirm("Delete this access key?")) return;
 
         try {
-          await api("/api/admin/keys/" + item.id, {
+          await api("/api/admin/keys/" + encodeURIComponent(item.id), {
             method: "DELETE"
           });
-          await loadKeys();
-        } catch {
-          adminActionMessage.textContent = "Delete failed.";
+
+          loadKeys();
+        } catch (error) {
+          alert(error.message);
         }
       });
 
-      row.append(label, remove);
+      row.append(info, deleteButton);
       keyList.appendChild(row);
     });
-  } catch {
-    keyList.textContent = "Could not load keys.";
+  } catch (error) {
+    keyList.textContent = error.message;
   }
 }
 
-document.querySelectorAll(".toggle").forEach((button) => {
-  button.addEventListener("click", () => {
-    const isOn = button.textContent === "ON";
-    button.textContent = isOn ? "OFF" : "ON";
-    button.classList.toggle("active", !isOn);
-  });
-});
+/* DOWNLOAD BUTTON */
+const downloadButton = document.getElementById("downloadButton");
 
+if (downloadButton) {
+  downloadButton.addEventListener("click", () => {
+    document.getElementById("downloadMessage").textContent =
+      "No download file available yet.";
+  });
+}
+
+/* CHECK EXISTING SESSION */
 async function checkAccess() {
   try {
     const data = await api("/api/access");
 
     if (data.admin) {
       showAdminPanel();
-    } else if (data.unlocked) {
+      loadKeys();
+    } else if (data.access) {
       showDashboard();
+    } else {
+      showLogin();
     }
-  } catch {
-    console.error("Could not check access");
+  } catch (error) {
+    showLogin();
   }
 }
 

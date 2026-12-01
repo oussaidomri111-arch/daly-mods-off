@@ -11,9 +11,7 @@ async function checkAccess() {
     const response = await fetch("/api/access");
     const data = await response.json();
 
-    if (data.unlocked) {
-      showDashboard();
-    }
+    if (data.unlocked) showDashboard();
   } catch {
     console.error("Could not check access");
   }
@@ -32,7 +30,6 @@ function showLogin() {
 
 loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-
   loginMessage.textContent = "Checking key...";
 
   try {

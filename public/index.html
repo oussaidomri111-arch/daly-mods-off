@@ -4,7 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OUSSAID MODS</title>
+  <meta name="theme-color" content="#000000">
+  <title>ISH XIT</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,7 +14,7 @@
   <div id="loginPage" class="login-page">
     <div class="login-card">
       <div class="crown">♛</div>
-      <h1>OUSSAID <span>MODS</span></h1>
+      <h1>ISH <span>XIT</span></h1>
       <p>ENTER YOUR ACCESS KEY</p>
 
       <form id="loginForm">
@@ -33,7 +34,7 @@
   <!-- USER DASHBOARD -->
   <main id="dashboard" class="dashboard" hidden>
     <header class="topbar">
-      <h1>♛ OUSSAID <span>MODS</span></h1>
+      <h1>♛ ISH <span>XIT</span></h1>
       <button id="logoutButton" class="logout" type="button">
         LOG OUT
       </button>
@@ -41,8 +42,8 @@
 
     <section class="welcome">
       <p class="tag">CONTROL CENTER</p>
-      <h2>WELCOME TO OUSSAID MODS</h2>
-      <p>Premium Settings Center</p>
+      <h2>WELCOME TO ISH XIT</h2>
+      <p>Settings Center</p>
     </section>
 
     <section class="status-card">
@@ -53,8 +54,8 @@
     <section class="feature-card download-card">
       <div class="crown">♛</div>
       <h2>FREE FIRE</h2>
-      <h3>HEADSHOT SETTING + MACRO</h3>
-      <p>OUSSAID MODS</p>
+      <h3>GAME SETTINGS</h3>
+      <p>ISH XIT</p>
 
       <button id="downloadButton" type="button">
         DOWNLOAD
@@ -63,13 +64,13 @@
       <p id="downloadMessage"></p>
     </section>
 
-    <footer>OUSSAID MODS © 2026</footer>
+    <footer>ISH XIT © 2026</footer>
   </main>
 
   <!-- ADMIN DASHBOARD -->
   <main id="adminPanel" class="dashboard" hidden>
     <header class="topbar">
-      <h1>♛ OUSSAID <span>ADMIN</span></h1>
+      <h1>♛ ISH <span>ADMIN</span></h1>
       <button id="adminLogout" class="logout" type="button">
         LOG OUT
       </button>
@@ -81,15 +82,31 @@
       <p>Manage your access keys</p>
     </section>
 
-    <!-- CREATE CUSTOM KEY -->
+    <!-- CREATE KEY -->
     <section class="feature-card">
-      <h3>CREATE CUSTOM ACCESS KEY</h3>
+      <h3>CREATE ACCESS KEY</h3>
 
       <input
         id="customKey"
         type="text"
         placeholder="Enter your own key"
         autocomplete="off"
+      >
+
+      <label for="keyType">KEY TYPE</label>
+      <select id="keyType" required>
+        <option value="FREE">FREE KEY</option>
+        <option value="PREMIUM">PREMIUM KEY</option>
+      </select>
+
+      <label for="durationDays">DURATION (DAYS)</label>
+      <input
+        id="durationDays"
+        type="number"
+        min="1"
+        max="3650"
+        value="30"
+        required
       >
 
       <button id="createKey" type="button">
@@ -111,7 +128,7 @@
       <div id="keyList">Loading...</div>
     </section>
 
-    <footer>OUSSAID MODS © 2026 · ADMIN</footer>
+    <footer>ISH XIT © 2026 · ADMIN</footer>
   </main>
 
   <script src="app.js"></script>

@@ -29,19 +29,27 @@ function hide(id) {
   if (el) el.hidden = true;
 }
 
+function setTheme(type) {
+  const isPremium = String(type || "").toUpperCase() === "PREMIUM";
+  document.body.classList.toggle("premium-theme", isPremium);
+}
+
 function showLogin() {
+  setTheme("FREE");
   show("loginPage");
   hide("dashboard");
   hide("adminPanel");
 }
 
-function showDashboard() {
+function showDashboard(type) {
+  setTheme(type);
   hide("loginPage");
   show("dashboard");
   hide("adminPanel");
 }
 
 function showAdminPanel() {
+  setTheme("FREE");
   hide("loginPage");
   hide("dashboard");
   show("adminPanel");
@@ -78,7 +86,7 @@ document.getElementById("loginForm")
       });
 
       message.textContent = "";
-      showDashboard();
+      showDashboard(data.key_type || data.type || "FREE");
 
     } catch (error) {
       message.textContent = "Invalid or expired access key.";
@@ -118,11 +126,16 @@ document.getElementById("createKey")
     const copyButton = document.getElementById("copyKey");
 
     const key = keyInput.value.trim();
-    const type = typeInput.value;
+    const type = typeInput.value.trim().toUpperCase();
     const durationDays = Number(durationInput.value);
 
     if (!key) {
       message.textContent = "Enter an access key.";
+      return;
+    }
+
+    if (!["FREE", "PREMIUM"].includes(type)) {
+      message.textContent = "Choose FREE or PREMIUM.";
       return;
     }
 
@@ -149,12 +162,9 @@ document.getElementById("createKey")
 
       newKey.textContent = data.key;
       copyButton.hidden = false;
-
-      message.textContent =
-        type + " KEY CREATED SUCCESSFULLY!";
+      message.textContent = type + " KEY CREATED SUCCESSFULLY!";
 
       keyInput.value = "";
-
       loadKeys();
 
     } catch (error) {
@@ -210,10 +220,8 @@ async function loadKeys() {
         new Date(item.created_at).toLocaleDateString();
 
       const expiry = document.createElement("p");
-
       expiry.textContent = item.expires_at
-        ? "Expires: " +
-          new Date(item.expires_at).toLocaleString()
+        ? "Expires: " + new Date(item.expires_at).toLocaleString()
         : "No expiry date";
 
       const status = document.createElement("p");
@@ -263,7 +271,7 @@ async function checkAccess() {
       showAdminPanel();
       loadKeys();
     } else if (data.access) {
-      showDashboard();
+      showDashboard(data.key_type || data.type || "FREE");
     } else {
       showLogin();
     }

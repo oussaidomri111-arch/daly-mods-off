@@ -18,22 +18,22 @@ async function api(url, options = {}) {
   return data;
 }
 
-/* PAGE CONTROL */
+/* HELPERS */
 function show(id) {
-  const el = document.getElementById(id);
-  if (el) el.hidden = false;
+  const element = document.getElementById(id);
+  if (element) element.hidden = false;
 }
 
 function hide(id) {
-  const el = document.getElementById(id);
-  if (el) el.hidden = true;
+  const element = document.getElementById(id);
+  if (element) element.hidden = true;
 }
 
-/* SUBSCRIPTION THEME */
 function normalizeType(type) {
   return String(type || "FREE").trim().toUpperCase();
 }
 
+/* THEME */
 function updateSubscription(type) {
   const premium = normalizeType(type) === "PREMIUM";
 
@@ -49,7 +49,7 @@ function updateSubscription(type) {
   }
 }
 
-/* PAGE DISPLAY */
+/* PAGES */
 function showLogin() {
   document.body.classList.remove("premium-theme");
 
@@ -94,11 +94,11 @@ document.getElementById("loginForm")
 
         message.textContent = "";
         showAdminPanel();
-        loadKeys();
+        await loadKeys();
         return;
 
       } catch (error) {
-        // If admin login fails, try a normal access key.
+        // Try user login if admin login fails.
       }
 
       /* USER LOGIN */
@@ -107,13 +107,9 @@ document.getElementById("loginForm")
         body: JSON.stringify({ key })
       });
 
-      const type = normalizeType(
-        data.key_type || data.type
-      );
-
       message.textContent = "";
 
-      showDashboard(type);
+      showDashboard(data.key_type || data.type || "FREE");
 
     } catch (error) {
       message.textContent =
@@ -128,12 +124,13 @@ async function logout() {
       method: "POST"
     });
 
-    document.getElementById("accessKey").value = "";
+    const input = document.getElementById("accessKey");
+    if (input) input.value = "";
 
     showLogin();
 
   } catch (error) {
-    alert("Logout failed: " + error.message);
+    alert(error.message);
   }
 }
 
@@ -143,7 +140,7 @@ document.getElementById("logoutButton")
 document.getElementById("adminLogout")
   ?.addEventListener("click", logout);
 
-/* CREATE FREE / PREMIUM KEY */
+/* CREATE KEY */
 document.getElementById("createKey")
   ?.addEventListener("click", async () => {
 
@@ -175,7 +172,7 @@ document.getElementById("createKey")
       durationDays > 3650
     ) {
       message.textContent =
-        "Enter a duration between 1 and 3650 days.";
+        "Duration must be between 1 and 3650 days.";
       return;
     }
 
@@ -193,7 +190,7 @@ document.getElementById("createKey")
         })
       });
 
-      newKey.textContent = data.key;
+      newKey.textContent = data.key || key;
       copyButton.hidden = false;
 
       message.textContent =
@@ -202,14 +199,14 @@ document.getElementById("createKey")
 
       keyInput.value = "";
 
-      loadKeys();
+      await loadKeys();
 
     } catch (error) {
       message.textContent = error.message;
     }
   });
 
-/* COPY KEY */
+/* COPY NEW KEY */
 document.getElementById("copyKey")
   ?.addEventListener("click", async () => {
 
@@ -218,13 +215,23 @@ document.getElementById("copyKey")
 
     try {
       await navigator.clipboard.writeText(key);
-      message.textContent = "Key copied!";
+      message.textContent = "Key copied successfully!";
     } catch (error) {
       message.textContent = "Could not copy key.";
     }
   });
 
-/* LOAD KEYS */
+/* COPY ANY KEY */
+async function copyText(value) {
+  try {
+    await navigator.clipboard.writeText(value);
+    alert("Key copied successfully!");
+  } catch (error) {
+    alert("Could not copy key.");
+  }
+}
+
+/* LOAD ADMIN KEYS */
 async function loadKeys() {
   const keyList = document.getElementById("keyList");
 
@@ -248,32 +255,64 @@ async function loadKeys() {
       row.className = "key-row";
 
       const info = document.createElement("div");
+      info.className = "key-info";
 
-      const type = document.createElement("strong");
-      type.textContent = normalizeType(item.key_type) + " KEY";
+      /* KEY */
+      const keyTitle = document.createElement("strong");
+      keyTitle.textContent =
+        "KEY: " + (item.key || "غير متاح للمفاتيح القديمة");
 
-      const details = document.createElement("p");
-      details.textContent =
-        "ID: " + item.id +
-        " | Created: " +
-        new Date(item.created_at).toLocaleDateString();
+      /* TYPE */
+      const type = document.createElement("p");
+      type.textContent = "TYPE: " + normalizeType(item.key_type);
 
-      const expiry = document.createElement("p");
-
-      expiry.textContent = item.expires_at
-        ? "Expires: " +
-          new Date(item.expires_at).toLocaleString()
-        : "No expiry date";
-
+      /* STATUS */
       const status = document.createElement("p");
-      status.textContent = "Status: " + item.status;
+      status.textContent = "STATUS: " + item.status;
+
+      /* CREATED */
+      const created = document.createElement("p");
+      created.textContent = "CREATED: " +
+        new Date(item.created_at).toLocaleString();
+
+      /* EXPIRY */
+      const expiry = document.createElement("p");
+      expiry.textContent = item.expires_at
+        ? "EXPIRES: " + new Date(item.expires_at).toLocaleString()
+        : "EXPIRES: NEVER";
+
+      info.append(
+        keyTitle,
+        type,
+        status,
+        created,
+        expiry
+      );
+
+      /* BUTTONS */
+      const buttons = document.createElement("div");
+      buttons.className = "key-actions";
+
+      if (item.key) {
+        const copyButton = document.createElement("button");
+        copyButton.type = "button";
+        copyButton.textContent = "COPY KEY";
+
+        copyButton.addEventListener("click", () => {
+          copyText(item.key);
+        });
+
+        buttons.appendChild(copyButton);
+      }
 
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
       deleteButton.textContent = "DELETE";
 
       deleteButton.addEventListener("click", async () => {
-        if (!confirm("Delete this key?")) return;
+        if (!confirm("Are you sure you want to delete this key?")) {
+          return;
+        }
 
         try {
           await api(
@@ -281,15 +320,16 @@ async function loadKeys() {
             { method: "DELETE" }
           );
 
-          loadKeys();
+          await loadKeys();
 
         } catch (error) {
           alert(error.message);
         }
       });
 
-      info.append(type, details, expiry, status);
-      row.append(info, deleteButton);
+      buttons.appendChild(deleteButton);
+
+      row.append(info, buttons);
       keyList.appendChild(row);
     });
 
@@ -308,21 +348,17 @@ document.getElementById("downloadButton")
     }
   });
 
-/* CHECK SESSION */
+/* CHECK LOGIN SESSION */
 async function checkAccess() {
   try {
     const data = await api("/api/access");
 
     if (data.admin) {
       showAdminPanel();
-      loadKeys();
+      await loadKeys();
 
     } else if (data.access) {
-      const type = normalizeType(
-        data.key_type || data.type
-      );
-
-      showDashboard(type);
+      showDashboard(data.key_type || data.type || "FREE");
 
     } else {
       showLogin();

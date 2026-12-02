@@ -322,5 +322,86 @@ select {
 [hidden] {
   display: none !important;
 }
+/* ISH XIT - FREE THEME */
+:root {
+  --main-color: #8B0000;
+  --glow-color: #A00000;
+  --dark-color: #5C0000;
+  --bg-color: #000000;
+}
 
+/* PREMIUM GOLD THEME */
+body.premium-theme {
+  --main-color: #D4AF37;
+  --glow-color: #FFD700;
+  --dark-color: #8B6914;
+  --bg-color: #000000;
+}
+
+/* GLOBAL COLORS */
+body {
+  background: var(--bg-color) !important;
+}
+
+h1 span,
+.topbar span,
+h2,
+h3,
+.tag,
+.crown,
+.welcome .tag {
+  color: var(--main-color) !important;
+}
+
+.login-card,
+.feature-card,
+.status-card {
+  border-color: var(--main-color) !important;
+  box-shadow: 0 0 18px color-mix(in srgb, var(--main-color), transparent 65%);
+}
+
+button,
+.login-card form button,
+.toggle.active,
+.download-card #downloadButton {
+  background: var(--main-color) !important;
+  color: #fff !important;
+  border-color: var(--glow-color) !important;
+  box-shadow: 0 0 15px color-mix(in srgb, var(--main-color), transparent 45%);
+}
+
+input,
+select {
+  border-color: var(--main-color) !important;
+}
+
+.status-dot {
+  background: var(--glow-color) !important;
+  box-shadow: 0 0 12px var(--glow-color) !important;
+}
+
+/* GOLD PREMIUM DETAILS */
+body.premium-theme .login-card,
+body.premium-theme .feature-card {
+  background: linear-gradient(145deg, #201a08, #090909) !important;
+}
+
+body.premium-theme .status-card {
+  color: #FFD700 !important;
+  background: #211b08 !important;
+}
+
+body.premium-theme .logout {
+  background: #201a08 !important;
+  color: #FFD700 !important;
+  border-color: #D4AF37 !important;
+}
+
+body.premium-theme .download-card #downloadButton {
+  color: #000 !important;
+}
+
+body.premium-theme footer {
+  color: #D4AF37 !important;
+}
 

@@ -8,6 +8,7 @@ const crypto = require("crypto");
 const { Pool } = require("pg");
 
 const app = express();
+
 app.set("trust proxy", 1);
 
 const PORT = process.env.PORT || 3000;
@@ -47,20 +48,15 @@ app.use(session({
 
 app.use(express.static(path.join(__dirname, "public")));
 
-const limiter = rateLimit({
+app.use("/api", rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 30,
   standardHeaders: true,
   legacyHeaders: false
-});
-
-app.use("/api", limiter);
+}));
 
 function hashKey(key) {
-  return crypto
-    .createHash("sha256")
-    .update(key)
-    .digest("hex");
+  return crypto.createHash("sha256").update(key).digest("hex");
 }
 
 function requireAdmin(req, res, next) {
@@ -83,7 +79,18 @@ async function initializeDatabase() {
     )
   `);
 
-  console.log("Database initialized.");
+  // Add new columns without deleting existing keys.
+  await pool.query(`
+    ALTER TABLE access_keys
+    ADD COLUMN IF NOT EXISTS key_type TEXT NOT NULL DEFAULT 'FREE'
+  `);
+
+  await pool.query(`
+    ALTER TABLE access_keys
+    ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ
+  `);
+
+  console.log("ISH XIT database initialized.");
 }
 
 /* ADMIN LOGIN */
@@ -105,6 +112,8 @@ app.post("/api/admin/login", (req, res) => {
 
   req.session.admin = true;
   req.session.access = false;
+  delete req.session.accessKeyId;
+  delete req.session.accessType;
 
   res.json({
     success: true,
@@ -123,23 +132,30 @@ app.post("/api/unlock", async (req, res) => {
       });
     }
 
-    const result = await pool.query(
-      "SELECT id FROM access_keys WHERE key_hash = $1",
-      [hashKey(key)]
-    );
+    const result = await pool.query(`
+      SELECT id, key_type, expires_at
+      FROM access_keys
+      WHERE key_hash = $1
+        AND (expires_at IS NULL OR expires_at > NOW())
+    `, [hashKey(key)]);
 
     if (result.rowCount === 0) {
       return res.status(401).json({
-        message: "Invalid access key."
+        message: "Invalid or expired access key."
       });
     }
 
+    const accessKey = result.rows[0];
+
     req.session.admin = false;
     req.session.access = true;
+    req.session.accessKeyId = accessKey.id;
+    req.session.accessType = accessKey.key_type;
 
     res.json({
       success: true,
-      access: true
+      access: true,
+      type: accessKey.key_type
     });
 
   } catch (error) {
@@ -150,10 +166,12 @@ app.post("/api/unlock", async (req, res) => {
   }
 });
 
-/* CREATE CUSTOM KEY */
+/* CREATE FREE OR PREMIUM KEY */
 app.post("/api/admin/keys", requireAdmin, async (req, res) => {
   try {
     const key = String(req.body.key || "").trim();
+    const type = String(req.body.type || "").toUpperCase();
+    const durationDays = Number(req.body.durationDays);
 
     if (!key || key.length < 4 || key.length > 200) {
       return res.status(400).json({
@@ -161,18 +179,37 @@ app.post("/api/admin/keys", requireAdmin, async (req, res) => {
       });
     }
 
-    const result = await pool.query(
-      `INSERT INTO access_keys (key_hash)
-       VALUES ($1)
-       RETURNING id, created_at`,
-      [hashKey(key)]
-    );
+    if (!["FREE", "PREMIUM"].includes(type)) {
+      return res.status(400).json({
+        message: "Key type must be FREE or PREMIUM."
+      });
+    }
+
+    if (
+      !Number.isInteger(durationDays) ||
+      durationDays < 1 ||
+      durationDays > 3650
+    ) {
+      return res.status(400).json({
+        message: "Duration must be between 1 and 3650 days."
+      });
+    }
+
+    const result = await pool.query(`
+      INSERT INTO access_keys
+        (key_hash, key_type, expires_at)
+      VALUES
+        ($1, $2, NOW() + ($3 * INTERVAL '1 day'))
+      RETURNING id, key_type, created_at, expires_at
+    `, [hashKey(key), type, durationDays]);
 
     res.status(201).json({
       success: true,
       key,
       id: result.rows[0].id,
-      created_at: result.rows[0].created_at
+      type: result.rows[0].key_type,
+      created_at: result.rows[0].created_at,
+      expires_at: result.rows[0].expires_at
     });
 
   } catch (error) {
@@ -192,11 +229,16 @@ app.post("/api/admin/keys", requireAdmin, async (req, res) => {
 /* LIST KEYS */
 app.get("/api/admin/keys", requireAdmin, async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT id, created_at
-       FROM access_keys
-       ORDER BY id DESC`
-    );
+    const result = await pool.query(`
+      SELECT id, key_type, created_at, expires_at,
+        CASE
+          WHEN expires_at IS NULL THEN 'PERMANENT'
+          WHEN expires_at <= NOW() THEN 'EXPIRED'
+          ELSE 'ACTIVE'
+        END AS status
+      FROM access_keys
+      ORDER BY id DESC
+    `);
 
     res.json({
       keys: result.rows
@@ -245,11 +287,47 @@ app.delete("/api/admin/keys/:id", requireAdmin, async (req, res) => {
 });
 
 /* CHECK SESSION */
-app.get("/api/access", (req, res) => {
-  res.json({
-    admin: Boolean(req.session.admin),
-    access: Boolean(req.session.access)
-  });
+app.get("/api/access", async (req, res) => {
+  try {
+    if (req.session.admin) {
+      return res.json({
+        admin: true,
+        access: false
+      });
+    }
+
+    if (req.session.access && req.session.accessKeyId) {
+      const result = await pool.query(`
+        SELECT id, key_type
+        FROM access_keys
+        WHERE id = $1
+          AND (expires_at IS NULL OR expires_at > NOW())
+      `, [req.session.accessKeyId]);
+
+      if (result.rowCount > 0) {
+        return res.json({
+          admin: false,
+          access: true,
+          type: result.rows[0].key_type
+        });
+      }
+
+      req.session.access = false;
+      delete req.session.accessKeyId;
+      delete req.session.accessType;
+    }
+
+    res.json({
+      admin: false,
+      access: false
+    });
+
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      message: "Session check failed."
+    });
+  }
 });
 
 /* LOGOUT */
@@ -262,6 +340,7 @@ app.post("/api/logout", (req, res) => {
     }
 
     res.clearCookie("connect.sid");
+
     res.json({
       success: true
     });
@@ -272,7 +351,7 @@ app.post("/api/logout", (req, res) => {
 initializeDatabase()
   .then(() => {
     app.listen(PORT, () => {
-      console.log(`OUSSAID MODS running on port ${PORT}`);
+      console.log(`ISH XIT running on port ${PORT}`);
     });
   })
   .catch((error) => {

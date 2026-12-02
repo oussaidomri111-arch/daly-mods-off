@@ -79,7 +79,6 @@ async function initializeDatabase() {
     )
   `);
 
-  // Add new columns without deleting existing keys.
   await pool.query(`
     ALTER TABLE access_keys
     ADD COLUMN IF NOT EXISTS key_type TEXT NOT NULL DEFAULT 'FREE'
@@ -112,6 +111,7 @@ app.post("/api/admin/login", (req, res) => {
 
   req.session.admin = true;
   req.session.access = false;
+
   delete req.session.accessKeyId;
   delete req.session.accessType;
 
@@ -155,11 +155,13 @@ app.post("/api/unlock", async (req, res) => {
     res.json({
       success: true,
       access: true,
-      type: accessKey.key_type
+      type: accessKey.key_type,
+      key_type: accessKey.key_type
     });
 
   } catch (error) {
     console.error(error);
+
     res.status(500).json({
       message: "Server error."
     });
@@ -170,9 +172,14 @@ app.post("/api/unlock", async (req, res) => {
 app.post("/api/admin/keys", requireAdmin, async (req, res) => {
   try {
     const key = String(req.body.key || "").trim();
+
     const type = String(
-  req.body.type || req.body.keyType || req.body.key_type || ""
-).trim().toUpperCase();
+      req.body.type ||
+      req.body.keyType ||
+      req.body.key_type ||
+      ""
+    ).trim().toUpperCase();
+
     const durationDays = Number(req.body.durationDays);
 
     if (!key || key.length < 4 || key.length > 200) {
@@ -205,13 +212,16 @@ app.post("/api/admin/keys", requireAdmin, async (req, res) => {
       RETURNING id, key_type, created_at, expires_at
     `, [hashKey(key), type, durationDays]);
 
+    const created = result.rows[0];
+
     res.status(201).json({
       success: true,
       key,
-      id: result.rows[0].id,
-      type: result.rows[0].key_type,
-      created_at: result.rows[0].created_at,
-      expires_at: result.rows[0].expires_at
+      id: created.id,
+      type: created.key_type,
+      key_type: created.key_type,
+      created_at: created.created_at,
+      expires_at: created.expires_at
     });
 
   } catch (error) {
@@ -222,6 +232,7 @@ app.post("/api/admin/keys", requireAdmin, async (req, res) => {
     }
 
     console.error(error);
+
     res.status(500).json({
       message: "Could not create key."
     });
@@ -232,7 +243,11 @@ app.post("/api/admin/keys", requireAdmin, async (req, res) => {
 app.get("/api/admin/keys", requireAdmin, async (req, res) => {
   try {
     const result = await pool.query(`
-      SELECT id, key_type, created_at, expires_at,
+      SELECT
+        id,
+        key_type,
+        created_at,
+        expires_at,
         CASE
           WHEN expires_at IS NULL THEN 'PERMANENT'
           WHEN expires_at <= NOW() THEN 'EXPIRED'
@@ -248,6 +263,7 @@ app.get("/api/admin/keys", requireAdmin, async (req, res) => {
 
   } catch (error) {
     console.error(error);
+
     res.status(500).json({
       message: "Could not load keys."
     });
@@ -282,6 +298,7 @@ app.delete("/api/admin/keys/:id", requireAdmin, async (req, res) => {
 
   } catch (error) {
     console.error(error);
+
     res.status(500).json({
       message: "Could not delete key."
     });
@@ -307,14 +324,20 @@ app.get("/api/access", async (req, res) => {
       `, [req.session.accessKeyId]);
 
       if (result.rowCount > 0) {
+        const accessKey = result.rows[0];
+
+        req.session.accessType = accessKey.key_type;
+
         return res.json({
           admin: false,
           access: true,
-          type: result.rows[0].key_type
+          type: accessKey.key_type,
+          key_type: accessKey.key_type
         });
       }
 
       req.session.access = false;
+
       delete req.session.accessKeyId;
       delete req.session.accessType;
     }
@@ -326,6 +349,7 @@ app.get("/api/access", async (req, res) => {
 
   } catch (error) {
     console.error(error);
+
     res.status(500).json({
       message: "Session check failed."
     });

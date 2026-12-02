@@ -170,7 +170,9 @@ app.post("/api/unlock", async (req, res) => {
 app.post("/api/admin/keys", requireAdmin, async (req, res) => {
   try {
     const key = String(req.body.key || "").trim();
-    const type = String(req.body.type || "").toUpperCase();
+    const type = String(
+  req.body.type || req.body.keyType || req.body.key_type || ""
+).trim().toUpperCase();
     const durationDays = Number(req.body.durationDays);
 
     if (!key || key.length < 4 || key.length > 200) {

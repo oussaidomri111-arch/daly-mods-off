@@ -29,27 +29,46 @@ function hide(id) {
   if (el) el.hidden = true;
 }
 
-function setTheme(type) {
-  const isPremium = String(type || "").toUpperCase() === "PREMIUM";
-  document.body.classList.toggle("premium-theme", isPremium);
+/* SUBSCRIPTION THEME */
+function normalizeType(type) {
+  return String(type || "FREE").trim().toUpperCase();
 }
 
+function updateSubscription(type) {
+  const premium = normalizeType(type) === "PREMIUM";
+
+  document.body.classList.toggle("premium-theme", premium);
+
+  const badge = document.getElementById("subscriptionBadge");
+
+  if (badge) {
+    badge.textContent = premium ? "PREMIUM GOLD" : "FREE";
+    badge.className = premium
+      ? "plan-badge plan-premium"
+      : "plan-badge plan-free";
+  }
+}
+
+/* PAGE DISPLAY */
 function showLogin() {
-  setTheme("FREE");
+  document.body.classList.remove("premium-theme");
+
   show("loginPage");
   hide("dashboard");
   hide("adminPanel");
 }
 
 function showDashboard(type) {
-  setTheme(type);
+  updateSubscription(type);
+
   hide("loginPage");
   show("dashboard");
   hide("adminPanel");
 }
 
 function showAdminPanel() {
-  setTheme("FREE");
+  document.body.classList.remove("premium-theme");
+
   hide("loginPage");
   hide("dashboard");
   show("adminPanel");
@@ -66,6 +85,7 @@ document.getElementById("loginForm")
     message.textContent = "Checking key...";
 
     try {
+      /* ADMIN LOGIN */
       try {
         await api("/api/admin/login", {
           method: "POST",
@@ -76,20 +96,28 @@ document.getElementById("loginForm")
         showAdminPanel();
         loadKeys();
         return;
+
       } catch (error) {
-        // Try normal user key.
+        // If admin login fails, try a normal access key.
       }
 
+      /* USER LOGIN */
       const data = await api("/api/unlock", {
         method: "POST",
         body: JSON.stringify({ key })
       });
 
+      const type = normalizeType(
+        data.key_type || data.type
+      );
+
       message.textContent = "";
-      showDashboard(data.key_type || data.type || "FREE");
+
+      showDashboard(type);
 
     } catch (error) {
-      message.textContent = "Invalid or expired access key.";
+      message.textContent =
+        error.message || "Invalid or expired access key.";
     }
   });
 
@@ -100,8 +128,9 @@ async function logout() {
       method: "POST"
     });
 
-    showLogin();
     document.getElementById("accessKey").value = "";
+
+    showLogin();
 
   } catch (error) {
     alert("Logout failed: " + error.message);
@@ -117,6 +146,7 @@ document.getElementById("adminLogout")
 /* CREATE FREE / PREMIUM KEY */
 document.getElementById("createKey")
   ?.addEventListener("click", async () => {
+
     const keyInput = document.getElementById("customKey");
     const typeInput = document.getElementById("keyType");
     const durationInput = document.getElementById("durationDays");
@@ -126,7 +156,7 @@ document.getElementById("createKey")
     const copyButton = document.getElementById("copyKey");
 
     const key = keyInput.value.trim();
-    const type = typeInput.value.trim().toUpperCase();
+    const type = normalizeType(typeInput.value);
     const durationDays = Number(durationInput.value);
 
     if (!key) {
@@ -139,10 +169,13 @@ document.getElementById("createKey")
       return;
     }
 
-    if (!Number.isInteger(durationDays) ||
-        durationDays < 1 ||
-        durationDays > 3650) {
-      message.textContent = "Enter a duration between 1 and 3650 days.";
+    if (
+      !Number.isInteger(durationDays) ||
+      durationDays < 1 ||
+      durationDays > 3650
+    ) {
+      message.textContent =
+        "Enter a duration between 1 and 3650 days.";
       return;
     }
 
@@ -162,9 +195,13 @@ document.getElementById("createKey")
 
       newKey.textContent = data.key;
       copyButton.hidden = false;
-      message.textContent = type + " KEY CREATED SUCCESSFULLY!";
+
+      message.textContent =
+        normalizeType(data.key_type || data.type) +
+        " KEY CREATED SUCCESSFULLY!";
 
       keyInput.value = "";
+
       loadKeys();
 
     } catch (error) {
@@ -175,6 +212,7 @@ document.getElementById("createKey")
 /* COPY KEY */
 document.getElementById("copyKey")
   ?.addEventListener("click", async () => {
+
     const key = document.getElementById("newKey").textContent;
     const message = document.getElementById("adminActionMessage");
 
@@ -189,6 +227,7 @@ document.getElementById("copyKey")
 /* LOAD KEYS */
 async function loadKeys() {
   const keyList = document.getElementById("keyList");
+
   if (!keyList) return;
 
   keyList.textContent = "Loading keys...";
@@ -211,7 +250,7 @@ async function loadKeys() {
       const info = document.createElement("div");
 
       const type = document.createElement("strong");
-      type.textContent = item.key_type + " KEY";
+      type.textContent = normalizeType(item.key_type) + " KEY";
 
       const details = document.createElement("p");
       details.textContent =
@@ -220,8 +259,10 @@ async function loadKeys() {
         new Date(item.created_at).toLocaleDateString();
 
       const expiry = document.createElement("p");
+
       expiry.textContent = item.expires_at
-        ? "Expires: " + new Date(item.expires_at).toLocaleString()
+        ? "Expires: " +
+          new Date(item.expires_at).toLocaleString()
         : "No expiry date";
 
       const status = document.createElement("p");
@@ -235,11 +276,13 @@ async function loadKeys() {
         if (!confirm("Delete this key?")) return;
 
         try {
-          await api("/api/admin/keys/" + encodeURIComponent(item.id), {
-            method: "DELETE"
-          });
+          await api(
+            "/api/admin/keys/" + encodeURIComponent(item.id),
+            { method: "DELETE" }
+          );
 
           loadKeys();
+
         } catch (error) {
           alert(error.message);
         }
@@ -258,8 +301,11 @@ async function loadKeys() {
 /* DOWNLOAD */
 document.getElementById("downloadButton")
   ?.addEventListener("click", () => {
-    document.getElementById("downloadMessage").textContent =
-      "Download link is not configured.";
+    const message = document.getElementById("downloadMessage");
+
+    if (message) {
+      message.textContent = "Download link is not configured.";
+    }
   });
 
 /* CHECK SESSION */
@@ -270,14 +316,22 @@ async function checkAccess() {
     if (data.admin) {
       showAdminPanel();
       loadKeys();
+
     } else if (data.access) {
-      showDashboard(data.key_type || data.type || "FREE");
+      const type = normalizeType(
+        data.key_type || data.type
+      );
+
+      showDashboard(type);
+
     } else {
       showLogin();
     }
+
   } catch (error) {
     showLogin();
   }
 }
 
+/* START */
 checkAccess();

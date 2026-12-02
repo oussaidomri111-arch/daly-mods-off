@@ -341,11 +341,7 @@ async function loadKeys() {
 /* DOWNLOAD */
 document.getElementById("downloadButton")
   ?.addEventListener("click", () => {
-    const message = document.getElementById("downloadMessage");
-
-    if (message) {
-      message.textContent = "Download link is not configured.";
-    }
+    window.open("https://www.mediafire.com/file/co1e6p6gts9658j/INJEC%CC%A7A%CC%83O+ANDROID+E+IOS+.7z/file", "_blank");
   });
 
 /* CHECK LOGIN SESSION */

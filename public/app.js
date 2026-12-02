@@ -12,13 +12,12 @@ async function api(url, options = {}) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(data.message || data.error || "Request failed");
+    throw new Error(data.message || data.error || "Something went wrong");
   }
 
   return data;
 }
 
-/* PAGE CONTROL */
 function show(id) {
   document.getElementById(id).hidden = false;
 }
@@ -45,7 +44,7 @@ function showAdminPanel() {
   show("adminPanel");
 }
 
-/* LOGIN: ADMIN OR USER */
+/* USER LOGIN */
 document.getElementById("loginForm")
   .addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -56,20 +55,6 @@ document.getElementById("loginForm")
     message.textContent = "Checking key...";
 
     try {
-      try {
-        await api("/api/admin/login", {
-          method: "POST",
-          body: JSON.stringify({ key })
-        });
-
-        message.textContent = "";
-        showAdminPanel();
-        loadKeys();
-        return;
-      } catch (adminError) {
-        // Try a normal user key.
-      }
-
       await api("/api/unlock", {
         method: "POST",
         body: JSON.stringify({ key })
@@ -77,18 +62,55 @@ document.getElementById("loginForm")
 
       message.textContent = "";
       showDashboard();
-
     } catch (error) {
-      message.textContent = "Invalid Access Key";
+      message.textContent = error.message;
+    }
+  });
+
+/* SHOW ADMIN LOGIN */
+document.getElementById("showAdminLogin")
+  .addEventListener("click", () => {
+    hide("loginForm");
+    show("adminLoginForm");
+    hide("showAdminLogin");
+  });
+
+/* BACK */
+document.getElementById("backToUser")
+  .addEventListener("click", () => {
+    show("loginForm");
+    hide("adminLoginForm");
+    show("showAdminLogin");
+  });
+
+/* ADMIN LOGIN */
+document.getElementById("adminLoginForm")
+  .addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    const message = document.getElementById("adminMessage");
+    const key = document.getElementById("adminKey").value.trim();
+
+    message.textContent = "Checking admin key...";
+
+    try {
+      await api("/api/admin/login", {
+        method: "POST",
+        body: JSON.stringify({ key })
+      });
+
+      message.textContent = "";
+      showAdminPanel();
+      loadKeys();
+    } catch (error) {
+      message.textContent = error.message;
     }
   });
 
 /* LOGOUT */
 async function logout() {
   try {
-    await api("/api/logout", {
-      method: "POST"
-    });
+    await api("/api/logout", { method: "POST" });
   } catch (error) {
     console.error(error);
   }
@@ -102,38 +124,33 @@ document.getElementById("logoutButton")
 document.getElementById("adminLogout")
   .addEventListener("click", logout);
 
-/* CREATE CUSTOM KEY */
+/* CREATE KEY */
 document.getElementById("createKey")
   .addEventListener("click", async () => {
-    const customKey = document.getElementById("customKey");
     const message = document.getElementById("adminActionMessage");
     const newKey = document.getElementById("newKey");
-    const copyButton = document.getElementById("copyKey");
-
-    const key = customKey.value.trim();
-
-    if (!key) {
-      message.textContent = "Please enter a key.";
-      return;
-    }
 
     message.textContent = "Creating key...";
     newKey.textContent = "";
-    copyButton.hidden = true;
+    hide("copyKey");
 
     try {
       const data = await api("/api/admin/keys", {
         method: "POST",
-        body: JSON.stringify({ key })
+        body: JSON.stringify({})
       });
 
-      newKey.textContent = data.key;
-      copyButton.hidden = false;
-      message.textContent = "Key created successfully!";
+      const key = data.key || data.accessKey;
 
-      customKey.value = "";
+      if (!key) {
+        throw new Error("The server did not return a key.");
+      }
+
+      newKey.textContent = key;
+      show("copyKey");
+      message.textContent = "Key created successfully.";
+
       loadKeys();
-
     } catch (error) {
       message.textContent = error.message;
     }
@@ -149,7 +166,7 @@ document.getElementById("copyKey")
       await navigator.clipboard.writeText(key);
       message.textContent = "Key copied!";
     } catch (error) {
-      message.textContent = "Could not copy key.";
+      message.textContent = "Could not copy the key.";
     }
   });
 
@@ -183,13 +200,12 @@ async function loadKeys() {
       deleteButton.textContent = "DELETE";
 
       deleteButton.addEventListener("click", async () => {
-        if (!confirm("Delete this key?")) return;
+        if (!confirm("Delete this access key?")) return;
 
         try {
-          await api(
-            "/api/admin/keys/" + encodeURIComponent(item.id),
-            { method: "DELETE" }
-          );
+          await api("/api/admin/keys/" + encodeURIComponent(item.id), {
+            method: "DELETE"
+          });
 
           loadKeys();
         } catch (error) {
@@ -200,7 +216,6 @@ async function loadKeys() {
       row.append(info, deleteButton);
       keyList.appendChild(row);
     });
-
   } catch (error) {
     keyList.textContent = error.message;
   }
@@ -211,8 +226,13 @@ const downloadButton = document.getElementById("downloadButton");
 
 if (downloadButton) {
   downloadButton.addEventListener("click", () => {
-    document.getElementById("downloadMessage").textContent =
-      "Download link is not configured.";
+    const downloadUrl = "https://www.mediafire.com/file/co1e6p6gts9658j/INJEÇÃO+ANDROID+E+IOS+.7z/file";
+
+    window.open(
+      downloadUrl,
+      "_blank",
+      "noopener,noreferrer"
+    );
   });
 }
 

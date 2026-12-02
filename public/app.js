@@ -12,7 +12,7 @@ async function api(url, options = {}) {
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(data.message || "Something went wrong");
+    throw new Error(data.message || "Request failed");
   }
 
   return data;
@@ -20,13 +20,13 @@ async function api(url, options = {}) {
 
 /* PAGE CONTROL */
 function show(id) {
-  const element = document.getElementById(id);
-  if (element) element.hidden = false;
+  const el = document.getElementById(id);
+  if (el) el.hidden = false;
 }
 
 function hide(id) {
-  const element = document.getElementById(id);
-  if (element) element.hidden = true;
+  const el = document.getElementById(id);
+  if (el) el.hidden = true;
 }
 
 function showLogin() {
@@ -47,11 +47,9 @@ function showAdminPanel() {
   show("adminPanel");
 }
 
-/* LOGIN: ADMIN OR USER */
-const loginForm = document.getElementById("loginForm");
-
-if (loginForm) {
-  loginForm.addEventListener("submit", async (event) => {
+/* LOGIN */
+document.getElementById("loginForm")
+  ?.addEventListener("submit", async (event) => {
     event.preventDefault();
 
     const message = document.getElementById("loginMessage");
@@ -71,10 +69,10 @@ if (loginForm) {
         loadKeys();
         return;
       } catch (error) {
-        // Try normal user login.
+        // Try normal user key.
       }
 
-      await api("/api/unlock", {
+      const data = await api("/api/unlock", {
         method: "POST",
         body: JSON.stringify({ key })
       });
@@ -83,10 +81,9 @@ if (loginForm) {
       showDashboard();
 
     } catch (error) {
-      message.textContent = "Invalid Access Key";
+      message.textContent = "Invalid or expired access key.";
     }
   });
-}
 
 /* LOGOUT */
 async function logout() {
@@ -96,6 +93,7 @@ async function logout() {
     });
 
     showLogin();
+    document.getElementById("accessKey").value = "";
 
   } catch (error) {
     alert("Logout failed: " + error.message);
@@ -108,18 +106,30 @@ document.getElementById("logoutButton")
 document.getElementById("adminLogout")
   ?.addEventListener("click", logout);
 
-/* CREATE CUSTOM KEY */
+/* CREATE FREE / PREMIUM KEY */
 document.getElementById("createKey")
   ?.addEventListener("click", async () => {
-    const customKey = document.getElementById("customKey");
+    const keyInput = document.getElementById("customKey");
+    const typeInput = document.getElementById("keyType");
+    const durationInput = document.getElementById("durationDays");
+
     const message = document.getElementById("adminActionMessage");
     const newKey = document.getElementById("newKey");
     const copyButton = document.getElementById("copyKey");
 
-    const key = customKey.value.trim();
+    const key = keyInput.value.trim();
+    const type = typeInput.value;
+    const durationDays = Number(durationInput.value);
 
     if (!key) {
-      message.textContent = "Please enter your own key.";
+      message.textContent = "Enter an access key.";
+      return;
+    }
+
+    if (!Number.isInteger(durationDays) ||
+        durationDays < 1 ||
+        durationDays > 3650) {
+      message.textContent = "Enter a duration between 1 and 3650 days.";
       return;
     }
 
@@ -130,13 +140,20 @@ document.getElementById("createKey")
     try {
       const data = await api("/api/admin/keys", {
         method: "POST",
-        body: JSON.stringify({ key })
+        body: JSON.stringify({
+          key,
+          type,
+          durationDays
+        })
       });
 
       newKey.textContent = data.key;
       copyButton.hidden = false;
-      message.textContent = "Key created successfully!";
-      customKey.value = "";
+
+      message.textContent =
+        type + " KEY CREATED SUCCESSFULLY!";
+
+      keyInput.value = "";
 
       loadKeys();
 
@@ -168,11 +185,11 @@ async function loadKeys() {
 
   try {
     const data = await api("/api/admin/keys");
-    const keys = Array.isArray(data) ? data : data.keys;
+    const keys = data.keys || [];
 
     keyList.replaceChildren();
 
-    if (!Array.isArray(keys) || keys.length === 0) {
+    if (keys.length === 0) {
       keyList.textContent = "No keys found.";
       return;
     }
@@ -181,10 +198,26 @@ async function loadKeys() {
       const row = document.createElement("div");
       row.className = "key-row";
 
-      const info = document.createElement("span");
-      info.textContent =
-        "Key ID: " + item.id +
-        " | Created: " + (item.created_at || "Unknown");
+      const info = document.createElement("div");
+
+      const type = document.createElement("strong");
+      type.textContent = item.key_type + " KEY";
+
+      const details = document.createElement("p");
+      details.textContent =
+        "ID: " + item.id +
+        " | Created: " +
+        new Date(item.created_at).toLocaleDateString();
+
+      const expiry = document.createElement("p");
+
+      expiry.textContent = item.expires_at
+        ? "Expires: " +
+          new Date(item.expires_at).toLocaleString()
+        : "No expiry date";
+
+      const status = document.createElement("p");
+      status.textContent = "Status: " + item.status;
 
       const deleteButton = document.createElement("button");
       deleteButton.type = "button";
@@ -204,6 +237,7 @@ async function loadKeys() {
         }
       });
 
+      info.append(type, details, expiry, status);
       row.append(info, deleteButton);
       keyList.appendChild(row);
     });
@@ -213,12 +247,11 @@ async function loadKeys() {
   }
 }
 
-/* DOWNLOAD BUTTON */
-
-    document.getElementById("downloadButton")
+/* DOWNLOAD */
+document.getElementById("downloadButton")
   ?.addEventListener("click", () => {
-    window.open("https://www.mediafire.com/file/co1e6p6gts9658j/INJEÇÃO+ANDROID+E+IOS+.7z/file", "_blank", "noopener,noreferrer");
-  
+    document.getElementById("downloadMessage").textContent =
+      "Download link is not configured.";
   });
 
 /* CHECK SESSION */

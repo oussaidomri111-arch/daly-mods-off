@@ -15,6 +15,7 @@ const PORT = process.env.PORT || 3000;
 const SESSION_SECRET = process.env.SESSION_SECRET;
 const ADMIN_KEY = process.env.ADMIN_KEY;
 const DATABASE_URL = process.env.DATABASE_URL;
+const KEY_ENCRYPTION_SECRET = process.env.KEY_ENCRYPTION_SECRET;
 
 if (!SESSION_SECRET || SESSION_SECRET.length < 32) {
   throw new Error("SESSION_SECRET must be at least 32 characters.");
@@ -24,6 +25,17 @@ if (!ADMIN_KEY || !DATABASE_URL) {
   throw new Error("ADMIN_KEY and DATABASE_URL are required.");
 }
 
+if (!KEY_ENCRYPTION_SECRET || KEY_ENCRYPTION_SECRET.length < 32) {
+  throw new Error("KEY_ENCRYPTION_SECRET must be at least 32 characters.");
+}
+
+/* ENCRYPTION KEY */
+const encryptionKey = crypto.scryptSync(
+  KEY_ENCRYPTION_SECRET,
+  "ISH-XIT-KEY-ENCRYPTION",
+  32
+);
+
 const pool = new Pool({
   connectionString: DATABASE_URL,
   ssl: process.env.NODE_ENV === "production"
@@ -31,6 +43,7 @@ const pool = new Pool({
     : false
 });
 
+/* MIDDLEWARE */
 app.use(helmet());
 app.use(express.json());
 
@@ -55,10 +68,68 @@ app.use("/api", rateLimit({
   legacyHeaders: false
 }));
 
+/* HASH */
 function hashKey(key) {
   return crypto.createHash("sha256").update(key).digest("hex");
 }
 
+/* ENCRYPT KEY */
+function encryptKey(key) {
+  const iv = crypto.randomBytes(12);
+
+  const cipher = crypto.createCipheriv(
+    "aes-256-gcm",
+    encryptionKey,
+    iv
+  );
+
+  const encrypted = Buffer.concat([
+    cipher.update(key, "utf8"),
+    cipher.final()
+  ]);
+
+  const tag = cipher.getAuthTag();
+
+  return [
+    iv.toString("base64"),
+    tag.toString("base64"),
+    encrypted.toString("base64")
+  ].join(":");
+}
+
+/* DECRYPT KEY */
+function decryptKey(value) {
+  if (!value) return null;
+
+  try {
+    const parts = value.split(":");
+
+    if (parts.length !== 3) return null;
+
+    const iv = Buffer.from(parts[0], "base64");
+    const tag = Buffer.from(parts[1], "base64");
+    const encrypted = Buffer.from(parts[2], "base64");
+
+    const decipher = crypto.createDecipheriv(
+      "aes-256-gcm",
+      encryptionKey,
+      iv
+    );
+
+    decipher.setAuthTag(tag);
+
+    return Buffer.concat([
+      decipher.update(encrypted),
+      decipher.final()
+    ]).toString("utf8");
+
+  } catch (error) {
+    console.error("Key decryption failed.");
+    return null;
+  }
+}
+
+/* ADMIN CHECK */
 function requireAdmin(req, res, next) {
   if (!req.session.admin) {
     return res.status(401).json({
@@ -87,6 +158,11 @@ async function initializeDatabase() {
   await pool.query(`
     ALTER TABLE access_keys
     ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ
+  `);
+
+  await pool.query(`
+    ALTER TABLE access_keys
+    ADD COLUMN IF NOT EXISTS key_encrypted TEXT
   `);
 
   console.log("ISH XIT database initialized.");
@@ -168,7 +244,7 @@ app.post("/api/unlock", async (req, res) => {
   }
 });
 
-/* CREATE FREE OR PREMIUM KEY */
+/* CREATE KEY */
 app.post("/api/admin/keys", requireAdmin, async (req, res) => {
   try {
     const key = String(req.body.key || "").trim();
@@ -206,11 +282,16 @@ app.post("/api/admin/keys", requireAdmin, async (req, res) => {
 
     const result = await pool.query(`
       INSERT INTO access_keys
-        (key_hash, key_type, expires_at)
+        (key_hash, key_type, expires_at, key_encrypted)
       VALUES
-        ($1, $2, NOW() + ($3 * INTERVAL '1 day'))
+        ($1, $2, NOW() + ($3 * INTERVAL '1 day'), $4)
       RETURNING id, key_type, created_at, expires_at
-    `, [hashKey(key), type, durationDays]);
+    `, [
+      hashKey(key),
+      type,
+      durationDays,
+      encryptKey(key)
+    ]);
 
     const created = result.rows[0];
 
@@ -246,6 +327,7 @@ app.get("/api/admin/keys", requireAdmin, async (req, res) => {
       SELECT
         id,
         key_type,
+        key_encrypted,
         created_at,
         expires_at,
         CASE
@@ -257,9 +339,16 @@ app.get("/api/admin/keys", requireAdmin, async (req, res) => {
       ORDER BY id DESC
     `);
 
-    res.json({
-      keys: result.rows
-    });
+    const keys = result.rows.map(item => ({
+      id: item.id,
+      key: decryptKey(item.key_encrypted),
+      key_type: item.key_type,
+      created_at: item.created_at,
+      expires_at: item.expires_at,
+      status: item.status
+    }));
+
+    res.json({ keys });
 
   } catch (error) {
     console.error(error);
@@ -292,9 +381,7 @@ app.delete("/api/admin/keys/:id", requireAdmin, async (req, res) => {
       });
     }
 
-    res.json({
-      success: true
-    });
+    res.json({ success: true });
 
   } catch (error) {
     console.error(error);
@@ -358,7 +445,7 @@ app.get("/api/access", async (req, res) => {
 
 /* LOGOUT */
 app.post("/api/logout", (req, res) => {
-  req.session.destroy((error) => {
+  req.session.destroy(error => {
     if (error) {
       return res.status(500).json({
         message: "Logout failed."
@@ -367,20 +454,18 @@ app.post("/api/logout", (req, res) => {
 
     res.clearCookie("connect.sid");
 
-    res.json({
-      success: true
-    });
+    res.json({ success: true });
   });
 });
 
-/* START SERVER */
+/* START */
 initializeDatabase()
   .then(() => {
     app.listen(PORT, () => {
       console.log(`ISH XIT running on port ${PORT}`);
     });
   })
-  .catch((error) => {
+  .catch(error => {
     console.error("Database startup failed:", error);
     process.exit(1);
   });
